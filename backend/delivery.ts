@@ -3,7 +3,9 @@ type DB=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Context={db:DB;secret:string;baseUrl:string;current:any;limit:(key:string,max:number)=>Promise<void>};
 const Q=encodeURIComponent;
 const cfg=async(db:DB)=>(await db('mr2_delivery_config?id=eq.1&select=*'))[0];
-const workspace=async(db:DB)=>(await db('mr2_config?id=eq.1&select=data'))[0].data;
+// A new company has no saved document until its first save. Read defaults without writing or changing its version.
+function workspaceData(w:any){return w??{contacts:[],campaigns:[],sequences:[],settings:{company:'My company',from:'',reply:'',address:'',color:'#ce5b35'}};}
+const workspace=async(db:DB)=>workspaceData((await db('mr2_config?id=eq.1&select=data'))[0].data);
 async function brevo(key:string,path:string,method='GET',body?:any){
  let r:Response;try{r=await fetch('https://api.brevo.com/v3/'+path,{method,headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});}catch{reject(502,'Brevo could not be reached. Please retry.');}
  const data=await r.text();let j:any={};try{j=data?JSON.parse(data):{};}catch{}
@@ -68,7 +70,7 @@ export async function deliveryAction(input:any,ctx:Context):Promise<any>{
  }
  reject(404,'Unknown delivery action.');
 }
-export async function suppressedWorkspace(db:DB,w:any){const addresses=await db('mr2_suppressions?select=email');const suppressed=new Set(addresses.map((s:any)=>s.email));return {...w,contacts:w.contacts.map((c:any)=>suppressed.has(c.email.toLowerCase())?{...c,status:'Unsubscribed'}:c)};}
+export async function suppressedWorkspace(db:DB,w:any){w=workspaceData(w);const addresses=await db('mr2_suppressions?select=email');const suppressed=new Set(addresses.map((s:any)=>s.email));return {...w,contacts:w.contacts.map((c:any)=>suppressed.has(c.email.toLowerCase())?{...c,status:'Unsubscribed'}:c)};}
 export async function deliveryPublic(req:Request,db:DB,secret:string,baseUrl:string){
  const url=new URL(req.url),action=url.pathname.split('/').pop();
  if(action==='health')return Response.json({ok:true,service:'Hamthel Mail Room delivery'});
