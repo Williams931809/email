@@ -38,21 +38,24 @@ export function DesignEditor({value,onChange}:{value:EmailDesign;onChange:(next:
 export function TemplateGallery({identity,onUse}:{identity:Identity;onUse:(template:EmailTemplate)=>void}) {
   const [category,setCategory]=useState('All templates');
   const [query,setQuery]=useState('');
+  const [limit,setLimit]=useState(24);
+  useEffect(()=>setLimit(24),[category,query]);
   const [selected,setSelected]=useState<EmailTemplate|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{if(selected)heading.current?.focus()},[selected]);
   const categories=['All templates',...new Set(templates.map(t=>t.tag))];
   const results=templates.filter(t=>(category==='All templates'||t.tag===category) && `${t.name} ${t.tag} ${t.description}`.toLowerCase().includes(query.toLowerCase()));
   return <>
-    <div className="page-heading"><div><div className="eyebrow">GOOD DESIGN. BETTER CONVERSATIONS.</div><h1>A beautiful place to start.</h1><p>Thoughtfully designed emails, ready for your company’s voice.</p></div><span className="template-count">12 curated designs</span></div>
+    <div className="page-heading"><div><div className="eyebrow">GOOD DESIGN. BETTER CONVERSATIONS.</div><h1>A beautiful place to start.</h1><p>Thoughtfully designed emails, ready for your company’s voice.</p></div><span className="template-count">{templates.length} curated designs</span></div>
     <section className="template-intro"><div><span className="template-intro-label">THE HAMTHEL MAIL ROOM COLLECTION</span><h2>Make the right impression.<br/>Every time you press send.</h2><p>Rich color. Clear typography. Space for your story.<br/>Pick a starting point and make it unmistakably yours.</p></div><div className="collection-swatches" aria-hidden="true">{['#24634b','#234cc1','#6a37a5','#a73f25','#08666a','#8a6826'].map((c,i)=><span key={c} style={{background:c,transform:`rotate(${(i-2)*8}deg)`}}/>)}</div><div className="collection-features"><span><Check size={14}/>Responsive layouts</span><span><Check size={14}/>Editable colors & content</span><span><Check size={14}/>HTML preview export</span></div></section>
     {selected && <section className="template-detail card"><div className="template-detail-heading"><div><span className="eyebrow">{selected.tag}</span><h2 ref={heading} tabIndex={-1}>{selected.name}</h2><p>{selected.description}</p></div><button className="icon-button" aria-label="Close template preview" onClick={()=>setSelected(null)}><X size={20}/></button></div><EmailPreview html={renderEmail({...selected,design:{...defaultDesign(selected),buttonUrl:'https://example.com'}},identity)} title={selected.name+' full preview'}/><p className="template-sample-note">Sample text and button destination. Add your own website address in the campaign editor.</p><button className="primary" onClick={()=>onUse(selected)}>Use this template <ArrowRight size={16}/></button></section>}
     <div className="template-tools"><div className="template-filters" role="group" aria-label="Filter templates">{categories.map(c=><button key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><label className="search template-search"><Search size={16}/><input aria-label="Search templates" placeholder="Find your style…" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     <p className="template-results" aria-live="polite">{results.length} {results.length===1?'template':'templates'}{category!=='All templates'?` · ${category}`:''}</p>
-    <div className="template-grid designed-templates">{results.map(t=><article className="designed-template" key={t.id}>
+    <div className="template-grid designed-templates">{results.slice(0,limit).map(t=><article className="designed-template" key={t.id}>
       <div className="designed-thumbnail" style={{background:t.background}}><iframe loading="lazy" tabIndex={-1} aria-hidden="true" title={t.name+' thumbnail'} sandbox="" srcDoc={renderEmail({...t,design:{...defaultDesign(t),buttonUrl:'https://example.com'}},identity)}/><span className="template-layout-label">{t.tag}</span></div>
       <div className="designed-template-info"><div className="template-meta"><span>{t.layout==='executive'?'SIGNATURE':t.layout==='editorial'?'EDITORIAL':'ESSENTIAL'}</span><div className="palette-dots" aria-label="Template palette"><i style={{background:t.accent}}/><i style={{background:t.ink}}/><i style={{background:t.background}}/></div></div><h3>{t.name}</h3><p>{t.description}</p><div className="template-card-actions"><button className="secondary" onClick={()=>setSelected(t)} aria-label={'Preview '+t.name}><Eye size={15}/>Preview</button><button className="primary" onClick={()=>onUse(t)} aria-label={'Use '+t.name}>Use template <ArrowRight size={14}/></button></div></div>
     </article>)}</div>
+    {results.length>limit && <button className="secondary" onClick={()=>setLimit(n=>n+24)}>Show more templates</button>}
     {!results.length && <div className="empty-state card"><Search/><h3>No templates found.</h3><p>Try a different category or search term.</p><button className="secondary" onClick={()=>{setQuery('');setCategory('All templates')}}>Show all templates</button></div>}
   </>;
 }
